@@ -89,6 +89,11 @@ describe('analyze argument building', () => {
     assert.ok(args.includes('--json-out') && args.includes('a.json'));
     assert.ok(args.includes('--html-out') && args.includes('b.html'));
   });
+
+  it('adds --open only when requested', () => {
+    assert.ok(!analyzeArgs(['p'], {}).includes('--open'));
+    assert.ok(analyzeArgs(['p'], { open: true }).includes('--open'));
+  });
 });
 
 describe('exit-code mapping', () => {

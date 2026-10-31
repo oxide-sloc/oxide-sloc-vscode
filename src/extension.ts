@@ -20,6 +20,24 @@ let statusBar: SlocStatusBar;
 let output: vscode.OutputChannel;
 let reportDir: string;
 
+/**
+ * Gate anything that spawns the oxide-sloc binary behind Workspace Trust. In a
+ * Restricted-Mode workspace we never run an external executable, since the path,
+ * flags, and config could otherwise come from untrusted workspace content.
+ * Returns true when it is safe to proceed.
+ */
+function ensureTrusted(silent = false): boolean {
+  if (vscode.workspace.isTrusted) {
+    return true;
+  }
+  if (!silent) {
+    void vscode.window.showWarningMessage(
+      'Oxide SLOC: analysis is disabled in Restricted Mode. Trust this workspace to run oxide-sloc.',
+    );
+  }
+  return false;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   output = vscode.window.createOutputChannel('Oxide SLOC');
   store = new ReportStore(context.workspaceState);
@@ -41,7 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('oxideSloc.analyzeWorkspace', analyzeWorkspace),
     vscode.commands.registerCommand('oxideSloc.analyzeCurrent', analyzeCurrent),
     vscode.commands.registerCommand('oxideSloc.openReport', openLastReport),
-    vscode.commands.registerCommand('oxideSloc.startServe', () => startServe(output)),
+    vscode.commands.registerCommand('oxideSloc.startServe', () => ensureTrusted() && startServe(output)),
     vscode.commands.registerCommand('oxideSloc.stopServe', () => stopServe()),
     vscode.commands.registerCommand('oxideSloc.refreshStatus', () => refreshAnalysis({ silent: true })),
     vscode.commands.registerCommand('oxideSloc.locateBinary', locateBinary),
@@ -66,15 +84,27 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.affectsConfiguration('oxideSloc.statusBar.enabled')) {
         statusBar.applyVisibility();
       }
-      if (e.affectsConfiguration('oxideSloc.binaryPath')) {
+      if (e.affectsConfiguration('oxideSloc.binaryPath') && vscode.workspace.isTrusted) {
         store.setBinary(binaryStatus());
       }
     }),
   );
 
-  // Seed binary status and, if it's runnable, do an initial silent scan.
-  store.setBinary(binaryStatus());
+  // Probe the binary and kick off an initial scan only in a trusted workspace;
+  // both spawn an external executable. Defer off the activation path so the
+  // synchronous version probe never blocks extension-host startup. When trust is
+  // granted later, do it then.
   statusBar.applyVisibility();
+  setTimeout(seedAndScan, 0);
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(seedAndScan));
+}
+
+/** Probe the binary and, if runnable, run a silent initial scan. Trusted-only. */
+function seedAndScan(): void {
+  if (!vscode.workspace.isTrusted) {
+    return;
+  }
+  store.setBinary(binaryStatus());
   if (store.binary?.ok) {
     void refreshAnalysis({ silent: true });
   }
@@ -105,6 +135,9 @@ interface RunOpts {
  * and save-triggered refreshes.
  */
 async function runAnalyze(paths: string[], label: string, opts: RunOpts = {}): Promise<void> {
+  if (!ensureTrusted(opts.silent)) {
+    return;
+  }
   if (paths.length === 0) {
     if (!opts.silent) {
       void vscode.window.showWarningMessage('Oxide SLOC: nothing to analyze.');
@@ -113,9 +146,18 @@ async function runAnalyze(paths: string[], label: string, opts: RunOpts = {}): P
   }
   const { json, html } = reportPaths(label);
 
+  // When the user opts in, let oxide-sloc open the report itself (--open) instead
+  // of the extension managing the viewer.
+  const useBinaryOpen = vscode.workspace
+    .getConfiguration('oxideSloc')
+    .get<boolean>('report.useBinaryOpen', false);
+
   store.setAnalyzing(true);
   try {
-    const result = await spawnSloc(analyzeArgs(paths, { jsonOut: json, htmlOut: html }), paths[0]);
+    const result = await spawnSloc(
+      analyzeArgs(paths, { jsonOut: json, htmlOut: html, open: useBinaryOpen }),
+      paths[0],
+    );
 
     output.appendLine(`\n$ oxide-sloc analyze ${paths.join(' ')}`);
     if (result.stdout) {
@@ -146,7 +188,9 @@ async function runAnalyze(paths: string[], label: string, opts: RunOpts = {}): P
 
     if (!opts.silent) {
       const metrics = parsePlain(result.stdout);
-      await surfaceOutcome(mapExit(result.code), metrics, htmlPath, output);
+      // oxide-sloc already opened the report when useBinaryOpen is set, so don't
+      // offer a second "Open Report" action in the toast.
+      await surfaceOutcome(mapExit(result.code), metrics, useBinaryOpen ? undefined : htmlPath, output);
     }
   } finally {
     store.setAnalyzing(false);
@@ -194,6 +238,9 @@ async function openLastReport(): Promise<void> {
  * picker, and persist the choice to `oxideSloc.binaryPath`.
  */
 async function locateBinary(): Promise<void> {
+  if (!ensureTrusted()) {
+    return;
+  }
   const detected = autodetectCandidates();
 
   interface Pick extends vscode.QuickPickItem {

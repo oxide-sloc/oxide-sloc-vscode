@@ -1,5 +1,10 @@
 # oxide-sloc for VS Code
 
+[![Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/oxide-sloc.oxide-sloc?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=oxide-sloc.oxide-sloc)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/oxide-sloc.oxide-sloc)](https://marketplace.visualstudio.com/items?itemName=oxide-sloc.oxide-sloc)
+[![Rating](https://img.shields.io/visual-studio-marketplace/r/oxide-sloc.oxide-sloc)](https://marketplace.visualstudio.com/items?itemName=oxide-sloc.oxide-sloc)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+
 Run [oxide-sloc](https://github.com/oxide-sloc/oxide-sloc) code-metrics reports without leaving the
 editor. The extension shells out to the `oxide-sloc` binary, so it works with whatever version you
 already have installed.
@@ -8,6 +13,25 @@ This is the companion repository for the VS Code extension. The
 [Visual Studio extension](https://github.com/oxide-sloc/oxide-sloc-visual-studio) and the CMake
 integration live separately — see the main
 [oxide-sloc](https://github.com/oxide-sloc/oxide-sloc) repository.
+
+## Install
+
+Install **Oxide SLOC** from the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=oxide-sloc.oxide-sloc), or
+from the command line:
+
+```sh
+code --install-extension oxide-sloc.oxide-sloc
+```
+
+Then install the `oxide-sloc` binary (see [Requirements](#requirements)).
+
+## Screenshots
+
+<!-- Capture these PNGs and drop them in images/ before publishing. -->
+| Activity Bar panel | Status bar | HTML report |
+|---|---|---|
+| ![Oxide SLOC panel](images/screenshot-panel.png) | ![Status bar](images/screenshot-statusbar.png) | ![HTML report](images/screenshot-report.png) |
 
 ## Features
 
@@ -28,6 +52,15 @@ The `oxide-sloc` executable must be available. The extension finds it, in order,
 
 Install oxide-sloc via the instructions at https://github.com/oxide-sloc/oxide-sloc.
 
+### Workspace Trust & safety
+
+Because the extension runs an external executable, analysis only happens in a
+[trusted workspace](https://code.visualstudio.com/docs/editor/workspace-trust). In Restricted
+Mode the panel and status bar still appear, but the binary is never run. The
+`oxideSloc.binaryPath`, `oxideSloc.configPath`, and `oxideSloc.analyzeFlags` settings are
+machine-scoped, so a repository's committed `.vscode/settings.json` cannot silently redirect the
+extension to a different executable or inject CLI flags.
+
 ## Commands
 
 | Command | Description |
@@ -42,7 +75,7 @@ Install oxide-sloc via the instructions at https://github.com/oxide-sloc/oxide-s
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `oxideSloc.binaryPath` | `""` | Explicit path to `oxide-sloc`. Empty = env vars, then `PATH`. |
+| `oxideSloc.binaryPath` | `""` | Explicit path to `oxide-sloc`. Empty = env vars, then `PATH`. (machine-scoped) |
 | `oxideSloc.analyzeFlags` | `[]` | Extra flags appended to `analyze` (e.g. `["--per-file", "--activity-window", "90"]`). |
 | `oxideSloc.configPath` | `""` | Path to a `.oxide-sloc.toml`, passed as `--config`. |
 | `oxideSloc.report.viewer` | `external` | Open reports in the external browser or a webview. |
@@ -76,7 +109,7 @@ the CMake integration live in their own repositories — see the main
 git clone https://github.com/oxide-sloc/oxide-sloc-vscode.git
 cd oxide-sloc-vscode
 npm install
-npm run compile            # type-check and emit out/
+npm run compile            # type-check and bundle to dist/ (esbuild)
 npx @vscode/vsce package   # produce oxide-sloc-<version>.vsix
 code --install-extension oxide-sloc-*.vsix
 ```

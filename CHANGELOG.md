@@ -2,6 +2,26 @@
 
 All notable changes to the oxide-sloc VS Code extension are documented here.
 
+## [Unreleased]
+
+### Security
+
+- Declared Workspace Trust support: the `oxide-sloc` binary is never run in Restricted Mode;
+  analysis and the web UI require a trusted workspace.
+- Made `oxideSloc.binaryPath`, `oxideSloc.configPath`, and `oxideSloc.analyzeFlags`
+  machine-scoped so a workspace's committed settings cannot redirect the executable or inject flags.
+- Added a Content-Security-Policy to the HTML report webview, blocking any external
+  load/exfiltration while keeping the report's inline charts working.
+
+### Fixed
+
+- `oxideSloc.report.useBinaryOpen` now actually passes `--open` to oxide-sloc (previously a no-op).
+
+### Changed
+
+- Bundled the extension with esbuild for faster activation and a smaller VSIX.
+- Deferred the binary version probe off the activation path so startup isn't blocked.
+
 ## [0.1.0] - Initial release
 
 - Analyze the workspace or the current file/folder via the command palette or context menus.

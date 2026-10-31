@@ -45,16 +45,7 @@ export function analyzeArgs(paths: string[], outputs: AnalyzeOutputs = {}): stri
   return args;
 }
 
-/** `oxide-sloc report <json> --html-out <html> [--open]` */
-export function reportArgs(jsonPath: string, htmlOut: string, open = false): string[] {
-  const args = ['report', jsonPath, '--html-out', htmlOut];
-  if (open) {
-    args.push('--open');
-  }
-  return args;
-}
-
-/** `oxide-sloc serve` on the configured port (via SLOC_BIND semantics passed as --bind). */
+/** `oxide-sloc serve --bind 127.0.0.1:<port>` */
 export function serveArgs(port: number): string[] {
   return ['serve', '--bind', `127.0.0.1:${port}`];
 }

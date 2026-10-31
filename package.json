@@ -33,10 +33,16 @@
     "color": "#59662E",
     "theme": "dark"
   },
-  "main": "./out/extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onStartupFinished"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode the oxide-sloc binary is not run; the panel and status bar still appear, but analysis and the web UI require a trusted workspace."
+    }
+  },
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -178,7 +184,8 @@
         "oxideSloc.binaryPath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the `oxide-sloc` executable. Leave empty to fall back to the `SLOC_BIN` / `OXIDE_SLOC` environment variables, then `oxide-sloc` on `PATH`."
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the `oxide-sloc` executable. Leave empty to fall back to the `SLOC_BIN` / `OXIDE_SLOC` environment variables, then `oxide-sloc` on `PATH`. For safety this is machine-scoped: a workspace's committed settings cannot point the extension at a different executable."
         },
         "oxideSloc.options.perFile": {
           "type": "boolean",
@@ -214,12 +221,14 @@
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "Advanced escape hatch: extra flags appended verbatim to `oxide-sloc analyze`, after the friendly options above (for example `--activity-window`, `90`). Most users should use **Oxide SLOC: Configure Analyze Options** instead."
+          "scope": "machine-overridable",
+          "markdownDescription": "Advanced escape hatch: extra flags appended verbatim to `oxide-sloc analyze`, after the friendly options above (for example `--activity-window`, `90`). Most users should use **Oxide SLOC: Configure Analyze Options** instead. Machine-scoped so a workspace cannot inject arbitrary CLI flags."
         },
         "oxideSloc.configPath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to a `.oxide-sloc.toml` config file, passed as `--config`. Leave empty to use oxide-sloc's own config discovery."
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a `.oxide-sloc.toml` config file, passed as `--config`. Leave empty to use oxide-sloc's own config discovery. Machine-scoped so a workspace cannot redirect the config file."
         },
         "oxideSloc.report.viewer": {
           "type": "string",
@@ -258,13 +267,16 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run package",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "compile": "npm run check-types && node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "check-types": "tsc --noEmit",
+    "compile-tests": "tsc -p ./",
     "lint": "eslint src --ext ts",
-    "pretest": "npm run compile",
+    "pretest": "npm run compile-tests && npm run compile",
     "test": "vscode-test",
-    "package": "vsce package"
+    "vsix": "vsce package"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.6",
@@ -275,6 +287,7 @@
     "@vscode/test-cli": "^0.0.10",
     "@vscode/test-electron": "^2.4.1",
     "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.23.0",
     "eslint": "^8.57.0",
     "mocha": "^10.7.3",
     "typescript": "^5.4.0"

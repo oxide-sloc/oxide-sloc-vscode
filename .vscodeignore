@@ -3,8 +3,9 @@
 .vscode-test.mjs
 .github/**
 src/**
-out/test/**
+out/**
 node_modules/**
+esbuild.js
 tsconfig.json
 .eslintrc.json
 **/*.map
