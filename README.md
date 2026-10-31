@@ -26,12 +26,14 @@ code --install-extension oxide-sloc.oxide-sloc
 
 Then install the `oxide-sloc` binary (see [Requirements](#requirements)).
 
+<!--
 ## Screenshots
 
-<!-- Capture these PNGs and drop them in images/ before publishing. -->
+Capture these PNGs, drop them in images/, then uncomment this section:
 | Activity Bar panel | Status bar | HTML report |
 |---|---|---|
 | ![Oxide SLOC panel](images/screenshot-panel.png) | ![Status bar](images/screenshot-statusbar.png) | ![HTML report](images/screenshot-report.png) |
+-->
 
 ## Features
 

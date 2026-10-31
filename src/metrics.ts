@@ -99,35 +99,60 @@ export function prettyLanguage(id: string): string {
     .join(' ');
 }
 
+/** A JSON object with unknown-typed values — the parse boundary for report fields. */
+type Dict = Record<string, unknown>;
+
+/** One raw `per_file_records` entry, as it appears in the JSON report. */
+interface RawFileRecord {
+  relative_path?: unknown;
+  path?: unknown;
+  language?: unknown;
+  effective_counts?: Dict;
+  cyclomatic_complexity?: unknown;
+}
+
+/** The subset of the raw JSON report we read. All fields are best-effort. */
+interface RawReport {
+  tool?: Dict;
+  summary_totals?: Dict;
+  totals_by_language?: Dict[];
+  per_file_records?: RawFileRecord[];
+  cocomo?: Dict;
+  dryness_pct?: unknown;
+  uloc?: unknown;
+  warnings?: unknown;
+}
+
 /** Parse a raw JSON report object into a {@link SlocReport}. */
-export function parseReport(json: any, generatedAt: number, htmlPath?: string): SlocReport {
-  const totals = json?.summary_totals ?? {};
-  const byLang: any[] = Array.isArray(json?.totals_by_language) ? json.totals_by_language : [];
+export function parseReport(raw: unknown, generatedAt: number, htmlPath?: string): SlocReport {
+  const json = (raw ?? {}) as RawReport;
+  const totals: Dict = json.summary_totals ?? {};
+  const byLang: Dict[] = Array.isArray(json.totals_by_language) ? json.totals_by_language : [];
 
   const languages: LanguageTotals[] = byLang
     .map((l) => ({
-      language: prettyLanguage(String(l?.language ?? 'unknown')),
-      files: n(l?.files),
-      codeLines: n(l?.code_lines),
-      commentLines: n(l?.comment_lines),
-      blankLines: n(l?.blank_lines),
+      language: prettyLanguage(String(l.language ?? 'unknown')),
+      files: n(l.files),
+      codeLines: n(l.code_lines),
+      commentLines: n(l.comment_lines),
+      blankLines: n(l.blank_lines),
     }))
     .sort((a, b) => b.codeLines - a.codeLines);
 
-  const rawFiles: any[] = Array.isArray(json?.per_file_records) ? json.per_file_records : [];
+  const rawFiles: RawFileRecord[] = Array.isArray(json.per_file_records) ? json.per_file_records : [];
   const allFiles: FileRecord[] = rawFiles
     .map((f) => ({
-      path: String(f?.relative_path ?? f?.path ?? '?'),
-      language: prettyLanguage(String(f?.language ?? 'unknown')),
-      codeLines: n(f?.effective_counts?.code_lines),
-      commentLines: n(f?.effective_counts?.comment_lines),
-      blankLines: n(f?.effective_counts?.blank_lines),
-      complexity: optN(f?.cyclomatic_complexity),
+      path: String(f.relative_path ?? f.path ?? '?'),
+      language: prettyLanguage(String(f.language ?? 'unknown')),
+      codeLines: n(f.effective_counts?.code_lines),
+      commentLines: n(f.effective_counts?.comment_lines),
+      blankLines: n(f.effective_counts?.blank_lines),
+      complexity: optN(f.cyclomatic_complexity),
     }))
     .sort((a, b) => b.codeLines - a.codeLines);
   const files = allFiles.slice(0, MAX_FILE_RECORDS);
 
-  const c = json?.cocomo;
+  const c = json.cocomo;
   const cocomo: Cocomo | undefined = c
     ? {
         mode: String(c.mode ?? ''),
@@ -137,8 +162,10 @@ export function parseReport(json: any, generatedAt: number, htmlPath?: string): 
       }
     : undefined;
 
+  const version = json.tool?.version;
+
   return {
-    version: json?.tool?.version ? String(json.tool.version) : undefined,
+    version: version !== undefined && version !== null ? String(version) : undefined,
     filesAnalyzed: n(totals.files_analyzed),
     filesSkipped: n(totals.files_skipped),
     physicalLines: n(totals.total_physical_lines),
@@ -149,13 +176,13 @@ export function parseReport(json: any, generatedAt: number, htmlPath?: string): 
     functions: optN(totals.functions),
     classes: optN(totals.classes),
     unitTests: optN(totals.test_count),
-    drynessPct: optN(json?.dryness_pct),
-    uloc: optN(json?.uloc),
+    drynessPct: optN(json.dryness_pct),
+    uloc: optN(json.uloc),
     cocomo,
     languages,
     files,
     filesTruncated: allFiles.length > files.length,
-    warnings: Array.isArray(json?.warnings) ? json.warnings.map(String) : [],
+    warnings: Array.isArray(json.warnings) ? json.warnings.map(String) : [],
     generatedAt,
     htmlPath,
   };
