@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 
 import { parsePlain, codeLines, warningCount, fmt } from '../../plain';
 import { analyzeArgs, mapExit } from '../../runner';
+import { assetForPlatform, expectedHash } from '../../install';
 
 const EXT_ID = 'oxide-sloc.oxide-sloc';
 const COMMANDS = [
@@ -13,6 +14,7 @@ const COMMANDS = [
   'oxideSloc.stopServe',
   'oxideSloc.refreshStatus',
   'oxideSloc.locateBinary',
+  'oxideSloc.installBinary',
   'oxideSloc.configureOptions',
 ];
 
@@ -93,6 +95,45 @@ describe('analyze argument building', () => {
   it('adds --open only when requested', () => {
     assert.ok(!analyzeArgs(['p'], {}).includes('--open'));
     assert.ok(analyzeArgs(['p'], { open: true }).includes('--open'));
+  });
+});
+
+describe('release asset selection', () => {
+  it('maps each supported platform/arch to its release asset', () => {
+    assert.strictEqual(assetForPlatform('linux', 'x64')?.asset, 'oxide-sloc-linux-x86_64');
+    assert.strictEqual(assetForPlatform('linux', 'arm64')?.asset, 'oxide-sloc-linux-arm64');
+    assert.strictEqual(assetForPlatform('darwin', 'x64')?.asset, 'oxide-sloc-macos-x86_64');
+    assert.strictEqual(assetForPlatform('darwin', 'arm64')?.asset, 'oxide-sloc-macos-arm64');
+    assert.strictEqual(assetForPlatform('win32', 'x64')?.asset, 'oxide-sloc-windows-x86_64.exe');
+  });
+
+  it('names the local executable per platform', () => {
+    assert.strictEqual(assetForPlatform('linux', 'x64')?.exe, 'oxide-sloc');
+    assert.strictEqual(assetForPlatform('win32', 'x64')?.exe, 'oxide-sloc.exe');
+  });
+
+  it('returns undefined for unsupported combinations', () => {
+    assert.strictEqual(assetForPlatform('win32', 'arm64'), undefined);
+    assert.strictEqual(assetForPlatform('linux', 'ia32'), undefined);
+    assert.strictEqual(assetForPlatform('freebsd', 'x64'), undefined);
+  });
+});
+
+describe('checksum manifest parsing', () => {
+  const sums = [
+    'aaaa000000000000000000000000000000000000000000000000000000000000  oxide-sloc-linux-x86_64',
+    'bbbb111111111111111111111111111111111111111111111111111111111111 *oxide-sloc-windows-x86_64.exe',
+    'cccc222222222222222222222222222222222222222222222222222222222222  ./sub/oxide-sloc-macos-arm64',
+  ].join('\n');
+
+  it('finds the hash for an asset by basename', () => {
+    assert.strictEqual(expectedHash(sums, 'oxide-sloc-linux-x86_64'), 'aaaa000000000000000000000000000000000000000000000000000000000000');
+    assert.strictEqual(expectedHash(sums, 'oxide-sloc-windows-x86_64.exe'), 'bbbb111111111111111111111111111111111111111111111111111111111111');
+    assert.strictEqual(expectedHash(sums, 'oxide-sloc-macos-arm64'), 'cccc222222222222222222222222222222222222222222222222222222222222');
+  });
+
+  it('returns undefined when the asset is absent', () => {
+    assert.strictEqual(expectedHash(sums, 'oxide-sloc-linux-arm64'), undefined);
   });
 });
 

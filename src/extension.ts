@@ -14,6 +14,7 @@ import { parsePlain } from './plain';
 import { openReport } from './report';
 import { startServe, stopServe } from './serve';
 import { configureOptions } from './options';
+import { installBinary } from './install';
 
 let store: ReportStore;
 let statusBar: SlocStatusBar;
@@ -62,7 +63,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('oxideSloc.startServe', () => ensureTrusted() && startServe(output)),
     vscode.commands.registerCommand('oxideSloc.stopServe', () => stopServe()),
     vscode.commands.registerCommand('oxideSloc.refreshStatus', () => refreshAnalysis({ silent: true })),
-    vscode.commands.registerCommand('oxideSloc.locateBinary', locateBinary),
+    vscode.commands.registerCommand('oxideSloc.locateBinary', () => locateBinary(context)),
+    vscode.commands.registerCommand('oxideSloc.installBinary', () => downloadBinary(context)),
     vscode.commands.registerCommand('oxideSloc.configureOptions', configureOptions),
   );
 
@@ -234,32 +236,45 @@ async function openLastReport(): Promise<void> {
 }
 
 /**
- * Guided binary setup: offer any auto-detected local builds, plus a file
- * picker, and persist the choice to `oxideSloc.binaryPath`.
+ * Guided binary setup: offer a one-click download of the latest release, any
+ * auto-detected local builds, and a file picker, then persist the choice to
+ * `oxideSloc.binaryPath`.
  */
-async function locateBinary(): Promise<void> {
+async function locateBinary(context: vscode.ExtensionContext): Promise<void> {
   if (!ensureTrusted()) {
     return;
   }
   const detected = autodetectCandidates();
 
   interface Pick extends vscode.QuickPickItem {
-    action: 'use' | 'browse';
+    action: 'use' | 'browse' | 'download';
     value?: string;
   }
-  const items: Pick[] = detected.map((p) => ({
-    label: `$(check) ${p}`,
-    description: 'detected build',
-    action: 'use',
-    value: p,
-  }));
-  items.push({ label: '$(folder-opened) Browse…', description: 'pick the oxide-sloc executable', action: 'browse' });
+  const items: Pick[] = [
+    {
+      label: '$(cloud-download) Download latest oxide-sloc from GitHub',
+      description: 'install the prebuilt binary for this platform',
+      action: 'download',
+    },
+    ...detected.map<Pick>((p) => ({
+      label: `$(check) ${p}`,
+      description: 'detected build',
+      action: 'use',
+      value: p,
+    })),
+    { label: '$(folder-opened) Browse…', description: 'pick the oxide-sloc executable', action: 'browse' },
+  ];
 
   const choice = await vscode.window.showQuickPick(items, {
     title: 'Oxide SLOC — Locate Binary',
-    placeHolder: detected.length ? 'Select a detected build or browse' : 'No local build found — browse to the executable',
+    placeHolder: detected.length ? 'Download, select a detected build, or browse' : 'Download the latest release, or browse to an executable',
   });
   if (!choice) {
+    return;
+  }
+
+  if (choice.action === 'download') {
+    await downloadBinary(context);
     return;
   }
 
@@ -286,5 +301,20 @@ async function locateBinary(): Promise<void> {
     void refreshAnalysis({ silent: true });
   } else {
     void vscode.window.showWarningMessage(`Oxide SLOC: "${picked}" did not run. Check the path.`);
+  }
+}
+
+/**
+ * Download/update the managed oxide-sloc binary, refresh the recorded status,
+ * and run an initial scan when it worked (and the workspace is trusted).
+ */
+async function downloadBinary(context: vscode.ExtensionContext): Promise<void> {
+  const installed = await installBinary(context);
+  if (!installed) {
+    return;
+  }
+  store.setBinary(binaryStatus());
+  if (store.binary?.ok) {
+    void refreshAnalysis({ silent: true });
   }
 }

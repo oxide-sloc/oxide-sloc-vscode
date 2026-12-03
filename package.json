@@ -1,7 +1,7 @@
 {
   "name": "oxide-sloc",
   "displayName": "oxide-sloc",
-  "description": "Run oxide-sloc code-metrics reports from VS Code: analyze, view HTML reports, and see live SLOC in the status bar.",
+  "description": "Code metrics in VS Code, powered by oxide-sloc: lines of code, test coverage, cyclomatic complexity, COCOMO estimates, per-language & per-file breakdowns, HTML/web reports, and a live SLOC status-bar count.",
   "version": "0.1.0",
   "publisher": "oxide-sloc",
   "license": "AGPL-3.0-or-later",
@@ -65,7 +65,7 @@
     "viewsWelcome": [
       {
         "view": "oxideSloc.panel",
-        "contents": "Analyze your workspace to see live code metrics.\n[Analyze Workspace](command:oxideSloc.analyzeWorkspace)\n\nNo oxide-sloc binary yet? Locate or auto-detect one.\n[Set Up Binary](command:oxideSloc.locateBinary)"
+        "contents": "Analyze your workspace to see live code metrics.\n[Analyze Workspace](command:oxideSloc.analyzeWorkspace)\n\nNo oxide-sloc binary yet? Download the latest release for your platform.\n[Download oxide-sloc](command:oxideSloc.installBinary)\n\nAlready have it? Locate or auto-detect an existing build.\n[Set Up Binary](command:oxideSloc.locateBinary)"
       }
     ],
     "commands": [
@@ -111,6 +111,12 @@
         "icon": "$(tools)"
       },
       {
+        "command": "oxideSloc.installBinary",
+        "title": "Download / Update Binary",
+        "category": "Oxide SLOC",
+        "icon": "$(cloud-download)"
+      },
+      {
         "command": "oxideSloc.configureOptions",
         "title": "Configure Analyze Options",
         "category": "Oxide SLOC",
@@ -143,6 +149,11 @@
           "command": "oxideSloc.locateBinary",
           "when": "view == oxideSloc.panel",
           "group": "1_config@2"
+        },
+        {
+          "command": "oxideSloc.installBinary",
+          "when": "view == oxideSloc.panel",
+          "group": "1_config@3"
         },
         {
           "command": "oxideSloc.startServe",
@@ -223,6 +234,12 @@
           "default": [],
           "scope": "machine-overridable",
           "markdownDescription": "Advanced escape hatch: extra flags appended verbatim to `oxide-sloc analyze`, after the friendly options above (for example `--activity-window`, `90`). Most users should use **Oxide SLOC: Configure Analyze Options** instead. Machine-scoped so a workspace cannot inject arbitrary CLI flags."
+        },
+        "oxideSloc.releaseRepo": {
+          "type": "string",
+          "default": "oxide-sloc/oxide-sloc",
+          "scope": "machine-overridable",
+          "markdownDescription": "GitHub `owner/repo` that **Oxide SLOC: Download / Update Binary** pulls prebuilt releases from. Change it only to point at a trusted mirror or fork. Machine-scoped so a workspace cannot redirect downloads to an untrusted source."
         },
         "oxideSloc.configPath": {
           "type": "string",

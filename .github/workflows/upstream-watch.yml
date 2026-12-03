@@ -1,0 +1,53 @@
+name: upstream-watch
+
+# Keeps this extension linked to the oxide-sloc tool: weekly (and on demand) it
+# checks the upstream repo for a newer release than the one this extension was
+# last verified against, and opens a tracking issue so the download/install flow
+# and compatibility notes can be revalidated.
+
+on:
+  schedule:
+    - cron: '0 12 * * 1' # Mondays 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM: oxide-sloc/oxide-sloc
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Resolve latest upstream release
+        id: upstream
+        run: |
+          tag=$(gh release view --repo "$UPSTREAM" --json tagName -q .tagName)
+          echo "Latest $UPSTREAM release: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Open a verification issue when one is not already open
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          title="Verify extension against oxide-sloc ${TAG}"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" \
+            --search "\"${title}\" in:title" --state all --json number -q '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Issue already tracked (#$existing) — nothing to do."
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "$title" \
+            --label upstream \
+            --body "oxide-sloc [\`${TAG}\`](https://github.com/${UPSTREAM}/releases/tag/${TAG}) was released.
+
+          - [ ] Confirm **Oxide SLOC: Download / Update Binary** installs it on each platform
+          - [ ] Spot-check analyze / serve / report against any new flags or JSON fields
+          - [ ] Update README / CHANGELOG compatibility notes if needed
+
+          _Filed automatically by the \`upstream-watch\` workflow._" \
+            || gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body "oxide-sloc ${TAG} was released — verify the extension's download/install flow. (label 'upstream' missing; created without it.)"

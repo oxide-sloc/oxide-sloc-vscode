@@ -82,13 +82,23 @@ export class SlocTreeProvider implements vscode.TreeDataProvider<Node> {
     } else {
       child = new Node('Binary not found — click to fix', vscode.TreeItemCollapsibleState.None, {
         icon: 'warning',
-        tooltip: 'oxide-sloc could not be located. Auto-detect a build or pick the executable.',
+        tooltip: 'oxide-sloc could not be located. Download the latest release, auto-detect a build, or pick the executable.',
         command: { command: 'oxideSloc.locateBinary', title: 'Locate binary' },
       });
     }
+    const children = [child];
+    if (!bin?.ok) {
+      children.push(
+        new Node('Download latest release', vscode.TreeItemCollapsibleState.None, {
+          icon: 'cloud-download',
+          tooltip: 'Download the prebuilt oxide-sloc binary for this platform from GitHub.',
+          command: { command: 'oxideSloc.installBinary', title: 'Download binary' },
+        }),
+      );
+    }
     return new Node('Setup', vscode.TreeItemCollapsibleState.Expanded, {
       contextValue: 'oxideSloc.setup',
-      children: [child],
+      children,
     });
   }
 

@@ -4,6 +4,17 @@ All notable changes to the oxide-sloc VS Code extension are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Download / Update Binary** command and panel button: fetch the latest `oxide-sloc`
+  release for the current platform from GitHub, verify its SHA-256, install it into extension
+  storage, and set `oxideSloc.binaryPath` automatically — no separate install step.
+- `oxideSloc.releaseRepo` setting (machine-scoped) to point the downloader at a trusted
+  mirror or fork.
+- `upstream-watch` workflow that opens a tracking issue when a newer `oxide-sloc` release
+  ships, keeping the extension linked to the latest tool version.
+- `publish` workflow now packages the `.vsix` and attaches it to the GitHub Release.
+
 ### Security
 
 - Declared Workspace Trust support: the `oxide-sloc` binary is never run in Restricted Mode;
