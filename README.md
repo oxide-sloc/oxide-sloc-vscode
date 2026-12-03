@@ -155,11 +155,21 @@ code --install-extension oxide-sloc-*.vsix
 Press `F5` in VS Code (with this folder open) to launch an Extension Development Host for live testing.
 
 CI builds the `.vsix` on every push (see [`.github/workflows/build.yml`](.github/workflows/build.yml))
-and uploads it as a build artifact. Publishing a GitHub Release runs
-[`publish.yml`](.github/workflows/publish.yml), which packages the `.vsix`, attaches it to the
-release, and pushes to the VS Code Marketplace / Open VSX when `VSCE_PAT` / `OVSX_PAT` are set.
+and uploads it as a build artifact. Releases are automatic: whenever `package.json`'s `version`
+changes on `main`, [`release.yml`](.github/workflows/release.yml) packages the `.vsix`, publishes to
+the VS Code Marketplace and Open VSX (when `VSCE_PAT` / `OVSX_PAT` secrets are set), and cuts a
+tagged GitHub Release with the `.vsix` attached — it self-skips if that version's tag already exists.
 A weekly [`upstream-watch.yml`](.github/workflows/upstream-watch.yml) job tracks new `oxide-sloc`
 releases so the extension stays linked to the latest tool version.
+
+### Cutting a release
+
+1. Bump `version` in `package.json` and add a dated section to [CHANGELOG.md](CHANGELOG.md).
+2. Merge to `main` — `release.yml` publishes and tags it automatically.
+
+One-time setup for Marketplace publishing: create a publisher named `oxide-sloc`, generate an
+Azure DevOps PAT with **Marketplace > Manage**, and add it as the repo secret `VSCE_PAT`
+(optionally `OVSX_PAT` for Open VSX). Until then the publish steps self-skip.
 
 ## License
 

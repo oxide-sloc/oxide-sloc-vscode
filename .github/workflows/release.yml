@@ -1,0 +1,99 @@
+name: release
+
+# Auto-publish to the VS Code Marketplace + Open VSX whenever the version in
+# package.json changes on main. The job is version-gated: if a tag for the
+# current version already exists it self-skips, so ordinary pushes never
+# republish. Publishing steps self-skip until the matching token secret is set,
+# so this workflow is inert until you add VSCE_PAT (and optionally OVSX_PAT).
+#
+# One-time setup:
+#   1. Create a VS Code Marketplace publisher named `oxide-sloc`
+#      (https://marketplace.visualstudio.com/manage) and an Azure DevOps PAT
+#      with Marketplace > Manage scope.
+#   2. Add it as the repo secret VSCE_PAT (Settings > Secrets and variables >
+#      Actions). Optionally add OVSX_PAT for Open VSX (https://open-vsx.org).
+# After that, every version bump merged to main ships automatically.
+
+on:
+  push:
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write # create tags + GitHub Releases
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # need the full tag history for the version gate
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read version from package.json
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version was already released
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.v.outputs.version }}"
+          if git rev-parse "$tag" >/dev/null 2>&1 || gh release view "$tag" >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag already released — skipping publish."
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+            echo "Releasing $tag"
+          fi
+
+      - name: Type-check, lint, and compile
+        if: steps.gate.outputs.already == 'false'
+        run: npm run compile
+
+      - name: Package VSIX
+        if: steps.gate.outputs.already == 'false'
+        run: npx @vscode/vsce package --out "oxide-sloc-${{ steps.v.outputs.version }}.vsix"
+
+      - name: Publish to VS Code Marketplace
+        if: steps.gate.outputs.already == 'false'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::warning::VSCE_PAT is not set — skipping Marketplace publish."
+            exit 0
+          fi
+          npx @vscode/vsce publish --packagePath "oxide-sloc-${{ steps.v.outputs.version }}.vsix" --pat "$VSCE_PAT"
+
+      - name: Publish to Open VSX
+        if: steps.gate.outputs.already == 'false'
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::warning::OVSX_PAT is not set — skipping Open VSX publish."
+            exit 0
+          fi
+          npx ovsx publish "oxide-sloc-${{ steps.v.outputs.version }}.vsix" --pat "$OVSX_PAT"
+
+      - name: Tag + GitHub Release (with the VSIX attached)
+        if: steps.gate.outputs.already == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.v.outputs.version }}"
+          gh release create "$tag" "oxide-sloc-${{ steps.v.outputs.version }}.vsix" \
+            --title "$tag" --generate-notes --target "$GITHUB_SHA"

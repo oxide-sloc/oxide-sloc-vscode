@@ -2,7 +2,7 @@
   "name": "oxide-sloc",
   "displayName": "oxide-sloc",
   "description": "Code metrics in VS Code, powered by oxide-sloc: lines of code, test coverage, cyclomatic complexity, COCOMO estimates, per-language & per-file breakdowns, HTML/web reports, and a live SLOC status-bar count.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "oxide-sloc",
   "license": "AGPL-3.0-or-later",
   "author": "Nima Shafie",
